@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sitecore URL Explorer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background: #f8fafc; }
+        .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+        .drag-active { border-color: #0d9488; background: #f0fdfa; }
+        .tree details > summary { list-style: none; cursor: pointer; }
+        .tree details > summary::-webkit-details-marker { display: none; }
+        .tree details > summary .chev { transition: transform .15s; }
+        .tree details[open] > summary .chev { transform: rotate(90deg); }
+        .tree .children { margin-left: .9rem; border-left: 1px solid #e2e8f0; padding-left: .5rem; }
+        .tree mark { background: #fef08a; padding: 0 1px; border-radius: 2px; }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+    <header class="bg-teal-700 text-white shadow">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex justify-between items-center gap-4">
+            <div class="flex items-center gap-6">
+                <h1 class="text-xl font-bold tracking-tight">Sitecore URL Explorer</h1>
+                <nav class="flex gap-1 text-sm">
+                    <a href="/" class="px-3 py-1.5 rounded-md bg-teal-800 font-medium">Structure</a>
+                    <a href="/check.html" class="px-3 py-1.5 rounded-md hover:bg-teal-800">URL checker</a>
+                </nav>
+            </div>
+            <a href="/logout" class="text-sm font-medium bg-teal-800 hover:bg-teal-900 px-3 py-1.5 rounded-md">Log out</a>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 py-8 space-y-8">
+        <!-- Upload -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+            <h2 class="text-lg font-bold mb-1">Upload a Sitecore package</h2>
+            <p class="text-sm text-slate-500 mb-4">A zip exported from Sitecore (it may contain a nested <span class="mono">package.zip</span>). Pages under
+                <span class="mono">sitecore/content/&lt;Site&gt;/Home</span> are collected; components are ignored.</p>
+            <div id="dropzone" class="border-2 border-dashed border-slate-300 rounded-xl p-8 flex flex-col items-center justify-center cursor-pointer hover:bg-slate-50 transition-colors">
+                <svg class="w-10 h-10 text-teal-500 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+                <p class="font-medium text-slate-700">Click to browse or drop a .zip here</p>
+                <input type="file" id="fileInput" class="hidden" accept=".zip">
+            </div>
+            <div id="progress" class="hidden mt-4">
+                <div class="flex justify-between text-sm text-slate-600 mb-1"><span id="progressText">Uploading…</span><span id="progressPct">0%</span></div>
+                <div class="w-full bg-slate-200 rounded-full h-2"><div id="progressBar" class="bg-teal-600 h-2 rounded-full transition-all" style="width:0%"></div></div>
+            </div>
+            <div id="uploadError" class="hidden mt-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></div>
+        </section>
+
+        <!-- Analyses -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+            <h2 class="text-lg font-bold mb-4">Analyses</h2>
+            <div id="analyses" class="divide-y divide-slate-100"></div>
+            <p id="noAnalyses" class="hidden text-sm text-slate-500">Nothing uploaded yet.</p>
+        </section>
+
+        <!-- Results -->
+        <section id="results" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+            <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
+                <div>
+                    <h2 class="text-lg font-bold" id="resultTitle"></h2>
+                    <p class="text-sm text-slate-500" id="resultMeta"></p>
+                </div>
+                <button id="closeResults" class="text-sm text-slate-500 hover:text-slate-800">Close ✕</button>
+            </div>
+
+            <div class="flex flex-wrap gap-x-5 gap-y-3 items-end mb-4 text-sm">
+                <label class="flex flex-col gap-1">
+                    <span class="text-xs font-semibold text-slate-500 uppercase">Site</span>
+                    <select id="siteSelect" class="border border-slate-300 rounded-md px-2 py-1.5"></select>
+                </label>
+                <label class="flex flex-col gap-1 grow max-w-xs">
+                    <span class="text-xs font-semibold text-slate-500 uppercase">Search</span>
+                    <input id="search" type="search" placeholder="name, path, template or item ID" class="border border-slate-300 rounded-md px-2 py-1.5">
+                </label>
+                <label class="flex flex-col gap-1">
+                    <span class="text-xs font-semibold text-slate-500 uppercase">Max depth</span>
+                    <select id="maxDepth" class="border border-slate-300 rounded-md px-2 py-1.5">
+                        <option value="0">All</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option>
+                    </select>
+                </label>
+                <label class="flex flex-col gap-1">
+                    <span class="text-xs font-semibold text-slate-500 uppercase">Sort</span>
+                    <select id="sortMode" class="border border-slate-300 rounded-md px-2 py-1.5">
+                        <option value="az">A–Z</option><option value="sitecore">Sitecore order</option>
+                    </select>
+                </label>
+                <label class="flex items-center gap-2 py-1.5"><input type="checkbox" id="urlStyle" checked> URL style (lowercase, spaces → -)</label>
+                <label class="flex items-center gap-2 py-1.5"><input type="checkbox" id="pagesOnly"> Hide non-page folders</label>
+            </div>
+
+            <div class="grid lg:grid-cols-2 gap-6">
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="font-semibold text-sm">Tree <span id="treeCount" class="text-slate-400 font-normal"></span></h3>
+                        <div class="flex gap-2 text-xs">
+                            <button id="expandAll" class="px-2 py-1 rounded border border-slate-300 hover:bg-slate-50">Expand all</button>
+                            <button id="collapseAll" class="px-2 py-1 rounded border border-slate-300 hover:bg-slate-50">Collapse all</button>
+                        </div>
+                    </div>
+                    <div id="tree" class="tree text-sm border border-slate-200 rounded-lg p-3 h-[36rem] overflow-auto"></div>
+                </div>
+                <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <div class="flex items-center gap-2 text-sm">
+                            <h3 class="font-semibold">Text</h3>
+                            <select id="format" class="border border-slate-300 rounded-md px-2 py-1 text-sm">
+                                <option value="tree">Tree (indented names)</option>
+                                <option value="tabs">Indented with tabs</option>
+                                <option value="paths">URL paths</option>
+                                <option value="urls">Full URLs</option>
+                                <option value="tsv">Table (paste into Excel)</option>
+                            </select>
+                        </div>
+                        <div class="flex gap-2 text-sm">
+                            <button id="copyBtn" class="px-3 py-1 rounded-md bg-teal-600 hover:bg-teal-700 text-white font-medium">Copy</button>
+                            <button id="checkBtn" class="px-3 py-1 rounded-md border border-teal-600 text-teal-700 hover:bg-teal-50" title="Send the URLs shown (with current filters) to the URL checker">Check these URLs</button>
+                            <button id="downloadBtn" class="px-3 py-1 rounded-md border border-slate-300 hover:bg-slate-50">Download .txt</button>
+                        </div>
+                    </div>
+                    <label id="baseUrlRow" class="hidden flex items-center gap-2 mb-2 text-sm">
+                        <span class="text-slate-500 whitespace-nowrap">Base URL</span>
+                        <input id="baseUrl" type="text" class="border border-slate-300 rounded-md px-2 py-1 grow mono text-xs" placeholder="https://www.essent.nl">
+                    </label>
+                    <textarea id="output" readonly spellcheck="false" class="mono text-xs w-full h-[36rem] border border-slate-200 rounded-lg p-3 bg-slate-50 whitespace-pre"></textarea>
+                </div>
+            </div>
+            <details class="mt-6 text-sm">
+                <summary class="cursor-pointer text-slate-500">Analysis details</summary>
+                <pre id="statsBox" class="mono text-xs bg-slate-50 border border-slate-200 rounded-lg p-3 mt-2 overflow-auto"></pre>
+            </details>
+        </section>
+    </main>
+
+    <script src="/app.js"></script>
+</body>
+</html>

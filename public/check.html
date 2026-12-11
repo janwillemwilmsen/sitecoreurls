@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>URL checker · Sitecore URL Explorer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background: #f8fafc; }
+        .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+    <header class="bg-teal-700 text-white shadow">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex justify-between items-center gap-4">
+            <div class="flex items-center gap-6">
+                <h1 class="text-xl font-bold tracking-tight">Sitecore URL Explorer</h1>
+                <nav class="flex gap-1 text-sm">
+                    <a href="/" class="px-3 py-1.5 rounded-md hover:bg-teal-800">Structure</a>
+                    <a href="/check.html" class="px-3 py-1.5 rounded-md bg-teal-800 font-medium">URL checker</a>
+                </nav>
+            </div>
+            <a href="/logout" class="text-sm font-medium bg-teal-800 hover:bg-teal-900 px-3 py-1.5 rounded-md">Log out</a>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 py-8 space-y-8">
+        <!-- New check -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+            <h2 class="text-lg font-bold mb-1">New check</h2>
+            <p class="text-sm text-slate-500 mb-4">One full URL per line. The server requests them one after another with a pause in between, and keeps going if you close this page.
+                Tip: on the Structure page, choose an analysis and click <em>Check these URLs</em>.</p>
+            <div class="grid lg:grid-cols-3 gap-6">
+                <div class="lg:col-span-2">
+                    <textarea id="urls" spellcheck="false" placeholder="https://www.essent.nl/&#10;https://www.essent.nl/airco" class="mono text-xs w-full h-64 border border-slate-300 rounded-lg p-3"></textarea>
+                    <p class="text-xs text-slate-500 mt-1"><span id="urlCount">0</span> unique URLs</p>
+                </div>
+                <div class="space-y-3 text-sm">
+                    <label class="block"><span class="text-xs font-semibold text-slate-500 uppercase">Name</span>
+                        <input id="name" type="text" class="mt-1 w-full border border-slate-300 rounded-md px-2 py-1.5" placeholder="e.g. Essent December"></label>
+                    <div class="grid grid-cols-2 gap-3">
+                        <label class="block"><span class="text-xs font-semibold text-slate-500 uppercase">Delay (ms)</span>
+                            <input id="delayMs" type="number" min="0" max="60000" step="100" class="mt-1 w-full border border-slate-300 rounded-md px-2 py-1.5"></label>
+                        <label class="block"><span class="text-xs font-semibold text-slate-500 uppercase">Parallel</span>
+                            <select id="concurrency" class="mt-1 w-full border border-slate-300 rounded-md px-2 py-1.5"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+                        <label class="block"><span class="text-xs font-semibold text-slate-500 uppercase">Timeout (s)</span>
+                            <input id="timeoutS" type="number" min="1" max="60" class="mt-1 w-full border border-slate-300 rounded-md px-2 py-1.5"></label>
+                        <label class="block"><span class="text-xs font-semibold text-slate-500 uppercase">Method</span>
+                            <select id="method" class="mt-1 w-full border border-slate-300 rounded-md px-2 py-1.5">
+                                <option value="GET">GET (detects soft 404)</option><option value="HEAD">HEAD (lighter)</option></select></label>
+                    </div>
+                    <label class="block"><span class="text-xs font-semibold text-slate-500 uppercase">Soft-404 text (optional)</span>
+                        <input id="soft404Text" type="text" class="mt-1 w-full border border-slate-300 rounded-md px-2 py-1.5" placeholder="text that only appears on your 404 page"></label>
+                    <label class="block"><span class="text-xs font-semibold text-slate-500 uppercase">User agent</span>
+                        <input id="userAgent" type="text" class="mt-1 w-full border border-slate-300 rounded-md px-2 py-1.5 mono text-xs"></label>
+                    <p id="estimate" class="text-xs text-slate-500"></p>
+                    <button id="startBtn" class="w-full py-2 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-semibold rounded-lg">Start check</button>
+                    <div id="startError" class="hidden text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Jobs -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+            <h2 class="text-lg font-bold mb-4">Checks</h2>
+            <div id="jobs" class="divide-y divide-slate-100"></div>
+            <p id="noJobs" class="hidden text-sm text-slate-500">No checks yet.</p>
+        </section>
+
+        <!-- Job detail -->
+        <section id="detail" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+            <div class="flex flex-wrap items-start justify-between gap-2 mb-4">
+                <div>
+                    <h2 class="text-lg font-bold" id="detailTitle"></h2>
+                    <p class="text-sm text-slate-500" id="detailMeta"></p>
+                </div>
+                <button id="closeDetail" class="text-sm text-slate-500 hover:text-slate-800">Close ✕</button>
+            </div>
+            <div id="chips" class="flex flex-wrap gap-2 mb-4 text-sm"></div>
+            <div class="flex flex-wrap items-center gap-3 mb-3 text-sm">
+                <input id="filter" type="search" placeholder="Filter URLs, titles, errors…" class="border border-slate-300 rounded-md px-2 py-1.5 grow max-w-md">
+                <button id="copyBtn" class="px-3 py-1.5 rounded-md bg-teal-600 hover:bg-teal-700 text-white font-medium">Copy shown rows (Excel)</button>
+                <button id="copyUrlsBtn" class="px-3 py-1.5 rounded-md border border-slate-300 hover:bg-slate-50">Copy shown URLs</button>
+                <button id="recheckBtn" class="px-3 py-1.5 rounded-md border border-slate-300 hover:bg-slate-50" title="Check errors and 5xx responses again">Recheck errors</button>
+            </div>
+            <div class="overflow-auto border border-slate-200 rounded-lg max-h-[40rem]">
+                <table class="w-full text-xs">
+                    <thead class="bg-slate-50 sticky top-0 text-left text-slate-500 uppercase tracking-wide">
+                        <tr><th class="px-3 py-2">URL</th><th class="px-3 py-2">Status</th><th class="px-3 py-2">Result</th><th class="px-3 py-2">Ends at / details</th><th class="px-3 py-2 text-right">ms</th></tr>
+                    </thead>
+                    <tbody id="rows" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+            <p id="rowsNote" class="text-xs text-slate-500 mt-2"></p>
+        </section>
+    </main>
+
+    <script src="/check.js"></script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "name": "sitecoreurls",
+  "version": "1.0.0",
+  "description": "Upload a Sitecore package zip and rebuild the page/URL structure of the content tree.",
+  "main": "server.js",
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "analyze": "node scripts/analyze-cli.js"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "dotenv": "^17.2.0",
+    "express": "^5.1.0",
+    "multer": "^2.0.2",
+    "yauzl": "^3.2.0"
+  }
+}
